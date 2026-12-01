@@ -1,5 +1,6 @@
-package ulpgc.chess.logic;
+package ulpgc.chess.backend.logic;
 
+import ulpgc.chess.backend.domain.*;
 import ulpgc.chess.domain.*;
 
 import java.util.Map;

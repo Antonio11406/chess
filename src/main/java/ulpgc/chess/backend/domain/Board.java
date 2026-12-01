@@ -1,13 +1,13 @@
-package ulpgc.chess.domain;
+package ulpgc.chess.backend.domain;
 
-import ulpgc.chess.logic.BoardInitializer;
-import ulpgc.chess.logic.MoveValidator;
+import ulpgc.chess.backend.logic.BoardInitializer;
+import ulpgc.chess.backend.logic.MoveValidator;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static java.lang.Math.abs;
-import static ulpgc.chess.logic.MoveValidator.isValidMove;
+import static ulpgc.chess.backend.logic.MoveValidator.isValidMove;
 
 public class Board implements BoardInitializer {
     private final Map<Square, Piece> pieces;

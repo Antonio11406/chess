@@ -1,4 +1,4 @@
-package ulpgc.chess.domain;
+package ulpgc.chess.backend.domain;
 
 public class CheckmateException extends RuntimeException{
     private final Board finalBoard;

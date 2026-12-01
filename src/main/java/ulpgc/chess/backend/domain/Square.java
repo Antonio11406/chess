@@ -1,4 +1,4 @@
-package ulpgc.chess.domain;
+package ulpgc.chess.backend.domain;
 
 public record Square(int x, int y) {
     public Square {

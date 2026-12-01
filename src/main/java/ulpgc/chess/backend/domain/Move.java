@@ -1,4 +1,4 @@
-package ulpgc.chess.domain;
+package ulpgc.chess.backend.domain;
 
 public record Move(Square from, Square to, PieceType promotion) {
     public Move(Square from, Square to){

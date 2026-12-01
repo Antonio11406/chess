@@ -1,9 +1,9 @@
-package ulpgc.chess.logic;
+package ulpgc.chess.backend.logic;
 
-import ulpgc.chess.domain.Color;
-import ulpgc.chess.domain.Piece;
-import ulpgc.chess.domain.PieceType;
-import ulpgc.chess.domain.Square;
+import ulpgc.chess.backend.domain.Color;
+import ulpgc.chess.backend.domain.Piece;
+import ulpgc.chess.backend.domain.PieceType;
+import ulpgc.chess.backend.domain.Square;
 
 import java.util.HashMap;
 import java.util.Map;

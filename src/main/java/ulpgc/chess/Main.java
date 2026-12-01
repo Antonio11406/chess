@@ -1,6 +1,6 @@
 package ulpgc.chess;
 
-import ulpgc.chess.domain.*;
+import ulpgc.chess.backend.domain.*;
 
 import java.util.Scanner;
 
