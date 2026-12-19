@@ -2,151 +2,145 @@ package ulpgc.chess.backend.domain;
 
 import ulpgc.chess.backend.logic.BoardInitializer;
 import ulpgc.chess.backend.logic.MoveValidator;
-
 import java.util.HashMap;
 import java.util.Map;
-
 import static java.lang.Math.abs;
-import static ulpgc.chess.backend.logic.MoveValidator.isValidMove;
 
 public class Board implements BoardInitializer {
     private final Map<Square, Piece> pieces;
     private final Color currentTurn;
-    private boolean whiteKingcastling;
-    private boolean whiteQueencastling;
-    private boolean blackKingcastling;
-    private boolean blackQueencastling;
-    private Square enPassantTarget;
+    private final boolean whiteKingcastling, whiteQueencastling;
+    private final boolean blackKingcastling, blackQueencastling;
+    private final Square enPassantTarget;
+    private final int halfmoveClock, fullmoveNumber;
 
-    public Board(){
-        this.enPassantTarget = null;
-        this.blackKingcastling = true;
-        this.blackQueencastling = true;
-        this.whiteKingcastling = true;
-        this.whiteQueencastling = true;
-        this.pieces= initializaBoard();
-        this.currentTurn = Color.white;
+    public Board() {
+        pieces = Map.copyOf(initializaBoard());
+        currentTurn = Color.white;
+        whiteKingcastling = whiteQueencastling = true;
+        blackKingcastling = blackQueencastling = true;
+        enPassantTarget = null;
+        halfmoveClock = 0;
+        fullmoveNumber = 1;
     }
-    public Board(Map<Square, Piece> pieces, Color currentTurn, boolean whiteKingcastling, boolean whiteQueencastling, boolean blackKingcastling, boolean blackQueencastling, Square enPassantTarget) {
+
+    public Board(Map<Square, Piece> pieces, Color currentTurn, boolean wk, boolean wq,
+                 boolean bk, boolean bq, Square enPassantTarget) {
+        this(pieces, currentTurn, wk, wq, bk, bq, enPassantTarget, 0, 1);
+    }
+
+    public Board(Map<Square, Piece> pieces, Color currentTurn, boolean wk, boolean wq,
+                 boolean bk, boolean bq, Square enPassantTarget, int halfmoveClock, int fullmoveNumber) {
         this.pieces = Map.copyOf(pieces);
         this.currentTurn = currentTurn;
-        this.whiteKingcastling = whiteKingcastling;
-        this.whiteQueencastling = whiteQueencastling;
-        this.blackKingcastling = blackKingcastling;
-        this.blackQueencastling = blackQueencastling;
+        this.whiteKingcastling = wk;
+        this.whiteQueencastling = wq;
+        this.blackKingcastling = bk;
+        this.blackQueencastling = bq;
         this.enPassantTarget = enPassantTarget;
+        this.halfmoveClock = halfmoveClock;
+        this.fullmoveNumber = fullmoveNumber;
     }
 
-    public Board move(Move move) throws Exception {
+    public Board move(Move move) {
+        if (move == null || move.from() == null || move.to() == null)
+            throw new IllegalArgumentException("Falta el origen o el destino");
         Piece piece = pieces.get(move.from());
-        isCorrectTunr(piece);
-        if (!isValidMove(move, this, piece, enPassantTarget)) {
-            throw new IllegalArgumentException("Movimiento ilegal: esa pieza no se puede mover de esa forma o el camino está bloqueado.");
-        }
-        Map<Square, Piece> tablero = new HashMap<>(pieces);
-        Color nextTurn = updateBoard(move, piece, tablero);
-        if (isKingInCheck(currentTurn, tablero)){
-            if (!piece.type().equals(PieceType.KING)) throw new IllegalArgumentException("rey en jaque");
-        }
-        piece = isPromotion(move, piece);
-        enPassantTarget = null;
-        isEnPassant(move, piece);
-        Board nuevo = new Board(tablero, nextTurn, this.whiteKingcastling,this.whiteQueencastling,this.blackKingcastling,this.blackQueencastling, enPassantTarget);
-        if (nuevo.isCheckmate(Color.white) || nuevo.isCheckmate(Color.black)){
-            throw new CheckmateException("¡Jaque Mate! Ganan las " + currentTurn, nuevo);
-        }
-        return nuevo;
+        if (piece == null) throw new IllegalArgumentException("No hay pieza en el origen");
+        if (piece.color() != currentTurn) throw new IllegalArgumentException("Turno de " + currentTurn);
+        Map<Square, Piece> result = simulate(move, piece);
+        if (result == null) throw new IllegalArgumentException("Movimiento ilegal o rey en jaque");
+
+        int distance = abs(move.from().x() - move.to().x());
+        boolean pawn = piece.type() == PieceType.PAWN;
+        Square target = pawn && distance == 2
+                ? new Square((move.from().x() + move.to().x()) / 2, move.from().y()) : null;
+        int clock = pawn || pieces.containsKey(move.to()) ? 0 : halfmoveClock + 1;
+        Color next = opposite(currentTurn);
+        Board board = new Board(result, next,
+                whiteKingcastling && keepRight(move, 0, 7),
+                whiteQueencastling && keepRight(move, 0, 0),
+                blackKingcastling && keepRight(move, 7, 7),
+                blackQueencastling && keepRight(move, 7, 0),
+                target, clock, fullmoveNumber + (currentTurn == Color.black ? 1 : 0));
+        if (board.isCheckmate(next))
+            throw new CheckmateException("¡Jaque mate! Ganan las " + currentTurn, board);
+        return board;
     }
 
-    private Color updateBoard(Move move, Piece piece, Map<Square, Piece> tablero) {
-        if ((enPassantTarget != null) && (pieces.get(move.to()) == null) && (piece.type() == PieceType.PAWN)){
-            tablero.remove(new Square(move.from().x(), move.to().y()));
-        }
-        tablero.remove(move.from());
-        tablero.put(move.to(), piece);
-        return (this.currentTurn.equals(Color.white)) ? Color.black : Color.white;
+    private boolean keepRight(Move move, int row, int column) {
+        Square corner = new Square(row, column);
+        return !move.from().equals(new Square(row, 4))
+                && !move.from().equals(corner) && !move.to().equals(corner);
     }
 
-    private void isCorrectTunr(Piece piece) {
-        if (!piece.color().equals(currentTurn)){
-            throw new IllegalArgumentException("Movimiento ilegal: Le toca mover a las " + this.currentTurn);
+    private Map<Square, Piece> simulate(Move move, Piece piece) {
+        if (!MoveValidator.isValidMove(move, this, piece, enPassantTarget)) return null;
+        Map<Square, Piece> result = new HashMap<>(pieces);
+        Square from = move.from(), to = move.to();
+        result.remove(from);
+        if (piece.type() == PieceType.PAWN) {
+            if (from.y() != to.y() && !pieces.containsKey(to))
+                result.remove(new Square(from.x(), to.y()));
+            if (to.x() == 0 || to.x() == 7) {
+                PieceType promotion = move.promotion() == null ? PieceType.QUEEN : move.promotion();
+                piece = new Piece(promotion, piece.color());
+            }
         }
+        if (piece.type() == PieceType.KING && abs(from.y() - to.y()) == 2) {
+            boolean shortSide = to.y() == 6;
+            Piece rook = result.remove(new Square(from.x(), shortSide ? 7 : 0));
+            result.put(new Square(from.x(), shortSide ? 5 : 3), rook);
+        }
+        result.put(to, piece);
+        return isKingInCheck(piece.color(), result) ? null : result;
     }
 
-    private void isEnPassant(Move move, Piece piece) {
-        if (piece.type().equals(PieceType.PAWN) && abs(move.to().x() - move.from().x()) == 2){
-            enPassantTarget = new Square((move.to().x() + move.from().x()) /2, move.to().y());
-        }
+    private static Color opposite(Color color) {
+        return color == Color.white ? Color.black : Color.white;
     }
 
-    private Piece isPromotion(Move move, Piece piece) {
-        if (piece.type().equals(PieceType.PAWN) && ((piece.color().equals(Color.white) && move.to().x()==7) || (piece.color().equals(Color.black) && move.to().x()==0))){
-            piece = new Piece(move.promotion(), piece.color());
-        }
-        return piece;
-    }
-
-    private boolean isKingInCheck(Color kingColor, Map<Square, Piece> tablero){
-        Square kingSquare = null;
-        kingSquare = findKing(kingColor, tablero, kingSquare);
-        if (kingSquare == null) {
-            return false;
-        }
-        Color enemyColor = kingColor.equals(Color.white) ? Color.black : Color.white;
-        for (Map.Entry<Square, Piece> entry : tablero.entrySet()){
+    private boolean isKingInCheck(Color color, Map<Square, Piece> position) {
+        for (var entry : position.entrySet()) {
             Piece piece = entry.getValue();
-            Square square = entry.getKey();
-            if (piece.color().equals(kingColor)) continue;
-            Board board = new Board(tablero, enemyColor, whiteKingcastling, whiteQueencastling, blackKingcastling, blackQueencastling, enPassantTarget);
-            if (isValidMove(new Move(square, kingSquare), board, piece, enPassantTarget)) return true;
+            if (piece.color() == color && piece.type() == PieceType.KING)
+                return MoveValidator.isSquareAttacked(position, entry.getKey(), opposite(color));
+        }
+        throw new IllegalArgumentException("Falta el rey " + color);
+    }
+
+    public boolean isKingInCheck(Color color) {
+        return isKingInCheck(color, pieces);
+    }
+
+    private boolean hasLegalMove(Color color) {
+        for (var entry : pieces.entrySet()) {
+            if (entry.getValue().color() != color) continue;
+            for (int x = 0; x < 8; x++) {
+                for (int y = 0; y < 8; y++) {
+                    Move candidate = new Move(entry.getKey(), new Square(x, y));
+                    if (simulate(candidate, entry.getValue()) != null) return true;
+                }
+            }
         }
         return false;
     }
 
-    private static Square findKing(Color kingColor, Map<Square, Piece> tablero, Square kingSquare) {
-        for (Map.Entry<Square, Piece> entry : tablero.entrySet()){
-            Piece piece = entry.getValue();
-            Square square = entry.getKey();
-            if (piece.color().equals(kingColor) && piece.type().equals(PieceType.KING)){
-                kingSquare = square;
-                break;
-            }
-        }
-        return kingSquare;
+    public boolean isCheckmate(Color color) {
+        return isKingInCheck(color) && !hasLegalMove(color);
     }
 
-    public boolean isCheckmate(Color kingColor) {
-        if (!isKingInCheck(kingColor, this.pieces)) {
-            return false;
-        }
-        for (Map.Entry<Square, Piece> entry : this.pieces.entrySet()) {
-            Square fromSquare = entry.getKey();
-            Piece piece = entry.getValue();
-            if (!piece.color().equals(kingColor)) continue;
-            for (int x = 0; x < 8; x++) {
-                for (int y = 0; y < 8; y++) {
-                    Square toSquare = new Square(x, y);
-                    Move hypotheticalMove = new Move(fromSquare, toSquare);
-                    if (MoveValidator.isValidMove(hypotheticalMove, this, piece, this.enPassantTarget)) {
-                        Map<Square, Piece> tempTablero = new HashMap<>(this.pieces);
-                        if (this.enPassantTarget != null && this.pieces.get(toSquare) == null && piece.type() == PieceType.PAWN) {
-                            tempTablero.remove(new Square(fromSquare.x(), toSquare.y()));
-                        }
-                        tempTablero.remove(fromSquare);
-                        tempTablero.put(toSquare, piece);
-
-                        if (!isKingInCheck(kingColor, tempTablero)) {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-
-        return true;
+    public boolean isStalemate() {
+        return !isKingInCheck(currentTurn) && !hasLegalMove(currentTurn);
     }
 
-    public Map<Square, Piece> getPieces() {
-        return pieces;
-    }
+    public Map<Square, Piece> getPieces() { return pieces; }
+    public Color getCurrentTurn() { return currentTurn; }
+    public boolean isWhiteKingcastling() { return whiteKingcastling; }
+    public boolean isWhiteQueencastling() { return whiteQueencastling; }
+    public boolean isBlackKingcastling() { return blackKingcastling; }
+    public boolean isBlackQueencastling() { return blackQueencastling; }
+    public Square getEnPassantTarget() { return enPassantTarget; }
+    public int getHalfmoveClock() { return halfmoveClock; }
+    public int getFullmoveNumber() { return fullmoveNumber; }
 }

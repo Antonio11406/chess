@@ -1,124 +1,104 @@
 package ulpgc.chess.backend.logic;
 
 import ulpgc.chess.backend.domain.*;
-
 import java.util.Map;
-
 import static java.lang.Math.abs;
 
 public class MoveValidator {
+
     public static boolean isValidMove(Move move, Board board, Piece piece, Square enPassantTarget) {
+        if (move == null || move.from() == null || move.to() == null || piece == null) return false;
+        Map<Square, Piece> pieces = board.getPieces();
+        if (!piece.equals(pieces.get(move.from())) || move.from().equals(move.to())) return false;
+        Piece target = pieces.get(move.to());
+        if (target != null && (target.color() == piece.color() || target.type() == PieceType.KING)) return false;
+        if (move.promotion() != null && (piece.type() != PieceType.PAWN ||
+                move.to().x() != (piece.color() == Color.white ? 7 : 0) ||
+                move.promotion() == PieceType.KING || move.promotion() == PieceType.PAWN)) return false;
+
+        if (piece.type() == PieceType.PAWN)
+            return validatePawn(move, pieces, piece, enPassantTarget);
+        if (piece.type() == PieceType.KING && abs(move.to().y() - move.from().y()) == 2)
+            return canCastle(move, board, piece);
+        return attacks(move.from(), move.to(), piece, pieces);
+    }
+
+    private static boolean validatePawn(Move move, Map<Square, Piece> pieces, Piece piece, Square target) {
+        Square from = move.from(), to = move.to();
+        int step = piece.color() == Color.white ? 1 : -1;
+        int start = piece.color() == Color.white ? 1 : 6;
+        int dx = to.x() - from.x();
+        if (from.y() == to.y()) {
+            if (pieces.containsKey(to)) return false;
+            return dx == step || (from.x() == start && dx == 2 * step
+                    && !pieces.containsKey(new Square(from.x() + step, from.y())));
+        }
+        if (dx != step || abs(to.y() - from.y()) != 1) return false;
+        if (pieces.containsKey(to)) return true;
+        if (!to.equals(target) || from.x() != (step == 1 ? 4 : 3)) return false;
+        Piece captured = pieces.get(new Square(from.x(), to.y()));
+        return captured != null && captured.type() == PieceType.PAWN && captured.color() != piece.color();
+    }
+
+    private static boolean canCastle(Move move, Board board, Piece king) {
+        boolean white = king.color() == Color.white;
+        int row = white ? 0 : 7;
+        if (move.from().x() != row || move.from().y() != 4 || move.to().x() != row) return false;
+        boolean shortSide = move.to().y() == 6;
+        boolean allowed = white
+                ? (shortSide ? board.isWhiteKingcastling() : board.isWhiteQueencastling())
+                : (shortSide ? board.isBlackKingcastling() : board.isBlackQueencastling());
+        if (!allowed) return false;
+        Map<Square, Piece> pieces = board.getPieces();
+        Square corner = new Square(row, shortSide ? 7 : 0);
+        Piece rook = pieces.get(corner);
+        if (rook == null || rook.type() != PieceType.ROOK || rook.color() != king.color()) return false;
+        if (isPathBlocked(move.from(), corner, pieces)) return false;
+        Color enemy = white ? Color.black : Color.white;
+        return !isSquareAttacked(pieces, move.from(), enemy)
+                && !isSquareAttacked(pieces, new Square(row, shortSide ? 5 : 3), enemy)
+                && !isSquareAttacked(pieces, move.to(), enemy);
+    }
+
+    public static boolean isSquareAttacked(Map<Square, Piece> pieces, Square square, Color attacker) {
+        for (var entry : pieces.entrySet()) {
+            Piece piece = entry.getValue();
+            if (piece.color() == attacker && attacks(entry.getKey(), square, piece, pieces)) return true;
+        }
+        return false;
+    }
+
+
+    private static boolean attacks(Square from, Square to, Piece piece, Map<Square, Piece> pieces) {
+        int dx = abs(to.x() - from.x()), dy = abs(to.y() - from.y());
+        if (dx == 0 && dy == 0) return false;
         return switch (piece.type()) {
-            case PAWN -> validatePawn(move, board, piece, enPassantTarget);
-            case KNIGHT -> validateKnight(move,board, piece);
-            case ROOK -> validateRook(move, board, piece);
-            case BISHOP -> validateBishop(move, board, piece);
-            case QUEEN -> validateQueen(move, board, piece);
-            case KING -> validateKing(move, board, piece);
+            case KING -> dx <= 1 && dy <= 1;
+            case KNIGHT -> (dx == 2 && dy == 1) || (dx == 1 && dy == 2);
+            case PAWN -> dy == 1 && to.x() - from.x() == (piece.color() == Color.white ? 1 : -1);
+            case BISHOP -> validateBishop(from, to, pieces);
+            case ROOK -> validateRook(from, to, pieces);
+            case QUEEN -> validateRook(from, to, pieces) || validateBishop(from, to, pieces);
         };
     }
 
-    private static boolean validateKing(Move move, Board board, Piece piece) {
-        if (isPathBlocked(move, board, piece)) return false;
-        int diffX = abs(move.to().x() - move.from().x());
-        int diffY = abs(move.to().y() - move.from().y());
-        return (diffX <=1 && diffY <= 1);
+    private static boolean validateBishop(Square from, Square to, Map<Square, Piece> pieces) {
+        return abs(from.x() - to.x()) == abs(from.y() - to.y()) && !isPathBlocked(from, to, pieces);
     }
 
-    private static boolean validateBishop(Move move, Board board, Piece piece) {
-        int diffX = abs(move.from().x() - move.to().x());
-        int diffY = abs(move.from().y() - move.to().y());
-        if (!(diffX == diffY && (diffX >0))) return false;
-        return !isPathBlocked(move, board, piece);
+    private static boolean validateRook(Square from, Square to, Map<Square, Piece> pieces) {
+        return (from.x() == to.x() || from.y() == to.y()) && !isPathBlocked(from, to, pieces);
     }
 
-    private static boolean validateQueen(Move move, Board board, Piece piece) {
-        return validateBishop(move, board, piece) || validateRook(move, board, piece);
-    }
 
-    private static boolean validateRook(Move move, Board board, Piece piece) {
-        int diffY = abs(move.from().y() - move.to().y());
-        int diffX = abs(move.from().x() - move.to().x());
-        if (!((diffX >0 && diffY == 0) || (diffX ==0 && diffY > 0))) return false;
-        return !isPathBlocked(move, board, piece);
-    }
-
-    private static boolean validateKnight(Move move,Board board, Piece piece) {
-        Map<Square, Piece>tablero = board.getPieces();
-        Piece piece1 = tablero.get(move.to());
-        if (piece1 != null) {
-            if (piece1.color().equals(piece.color())) return false;
-        }
-        int diffX = abs(move.to().x() - move.from().x());
-        int diffY = abs(move.to().y() - move.from().y());
-        return ((diffX == 2 && diffY == 1)|| diffX == 1 && diffY == 2);
-    }
-
-    private static boolean validatePawn(Move move, Board board, Piece piece, Square enPassantTarget) {
-        Map<Square, Piece> tablero = board.getPieces();
-        int diffX = move.to().x() - move.from().x();
-        int diffY = abs(move.to().y() - move.from().y());
-        if (isPathBlocked(move, board, piece)) return false;
-        if (enPassant(move, piece, enPassantTarget, diffX)) return true;
-        if (capturePawn(move, piece, tablero)) return true;
-        if (diffY != 0) return false;
-        if (piece.color().equals(Color.white) && move.from().x() == 1) return (diffX == 2 || diffX == 1);
-        if (piece.color().equals(Color.black) && move.from().x() == 6) return (diffX == -2 || diffX == -1);
-        return ((piece.color().equals(Color.white) && diffX == 1) || (piece.color().equals(Color.black) && diffX == -1));
-    }
-
-    private static boolean capturePawn(Move move, Piece piece, Map<Square, Piece> tablero) {
-        int diffX = move.to().x() - move.from().x();
-        int diffY = abs(move.to().y() - move.from().y());
-        if (diffY == 1) {
-            if (piece.color().equals(Color.white) && diffX == 1) {
-                Piece targetPiece = tablero.get(move.to());
-                return targetPiece != null && !targetPiece.color().equals(piece.color());
-            }
-            if (piece.color().equals(Color.black) && diffX == -1) {
-                Piece targetPiece = tablero.get(move.to());
-                return targetPiece != null && !targetPiece.color().equals(piece.color());
-            }
-        }
-        return false;
-    }
-
-    private static boolean enPassant(Move move, Piece piece, Square enPassantTarget, int diffX) {
-        if (move.from().x() == 4 && piece.color() == Color.white && enPassantTarget != null){
-            int diffY = enPassantTarget.y() - move.from().y();
-            if(abs(diffY) == 1){
-               if (piece.color().equals(Color.white) && diffX == 1) return true;
-               if (piece.color().equals(Color.black) && diffX == -1) return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isPathBlocked(Move move, Board board, Piece piece){
-        Map<Square, Piece>tablero = board.getPieces();
-        int diffX = abs(move.to().x() - move.from().x());
-        int diffY = abs(move.to().y() - move.from().y());
-        if (diffX != 0 && diffY != 0 && diffX != diffY) {
-            return false;
-        }
-        int stepX = Integer.compare(move.to().x(), move.from().x());
-        int stepY = Integer.compare(move.to().y(), move.from().y());
-
-        int currentX = move.from().x() + stepX;
-        int currentY = move.from().y() + stepY;
-
-        while (currentX != move.to().x() || currentY != move.to().y()) {
-            Piece pieceInPath = tablero.get(new Square(currentX, currentY));
-            if (pieceInPath != null) {
-                return true;
-            }
-            currentX += stepX;
-            currentY += stepY;
-        }
-        Piece piece1 = tablero.get(move.to());
-        if (piece1 != null) {
-            if (diffY == 0 && piece.type().equals(PieceType.PAWN)) return true;
-            if (piece1.color().equals(piece.color())) return true;
+    private static boolean isPathBlocked(Square from, Square to, Map<Square, Piece> pieces) {
+        int stepX = Integer.compare(to.x(), from.x());
+        int stepY = Integer.compare(to.y(), from.y());
+        int x = from.x() + stepX, y = from.y() + stepY;
+        while (x != to.x() || y != to.y()) {
+            if (pieces.containsKey(new Square(x, y))) return true;
+            x += stepX;
+            y += stepY;
         }
         return false;
     }
