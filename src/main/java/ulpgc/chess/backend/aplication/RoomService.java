@@ -1,34 +1,41 @@
-package ulpgc.chess.backend.aplication;
-
+package ulpgc.chess.backend.application;
 import ulpgc.chess.backend.domain.*;
+import ulpgc.chess.backend.ports.input.RoomUseCase;
+import ulpgc.chess.backend.ports.output.RoomRepository;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
-public class RoomService {
+public class RoomService implements RoomUseCase {
 
-    private final Map<String, Room> rooms = new HashMap<>();
+    private final RoomRepository repository;
 
+    public RoomService(RoomRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
     public Room createRoom(String playerName) {
         String id = generateRoomId();
         Player whitePlayer = createPlayer(playerName);
         Room room = new Room(id, whitePlayer);
 
-        rooms.put(id, room);
+        repository.save(room);
 
         return room;
     }
 
+    @Override
     public Room joinRoom(String roomId, String playerName) {
         Room room = getRoom(roomId);
         Player blackPlayer = createPlayer(playerName);
 
         room.join(blackPlayer);
+        repository.save(room);
 
         return room;
     }
 
+    @Override
     public Room makeMove(String roomId, String playerId,
                          int fromX, int fromY,
                          int toX, int toY) {
@@ -42,20 +49,17 @@ public class RoomService {
         );
 
         room.makeMove(player, move);
+        repository.save(room);
 
         return room;
     }
 
+    @Override
     public Room getRoom(String roomId) {
-        Room room = rooms.get(roomId);
-
-        if (room == null) {
-            throw new IllegalArgumentException(
-                    "No existe ninguna sala con ese id"
-            );
-        }
-
-        return room;
+        return repository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe ninguna sala con ese id"
+                ));
     }
 
     private Player createPlayer(String name) {
@@ -93,7 +97,7 @@ public class RoomService {
             id = UUID.randomUUID().toString()
                     .substring(0, 4)
                     .toUpperCase();
-        } while (rooms.containsKey(id));
+        } while (repository.existsById(id));
 
         return id;
     }

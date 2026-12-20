@@ -1,44 +1,48 @@
 package ulpgc.chess.backend;
 
-import com.google.gson.Gson;
-import io.javalin.Javalin;
-import ulpgc.chess.backend.aplication.RoomService;
-import ulpgc.chess.backend.domain.CheckmateException;
+import ulpgc.chess.backend.application.RoomService;
 import ulpgc.chess.backend.domain.Room;
-
-import java.util.Map;
+import ulpgc.chess.backend.infrastructure.FenMapper;
+import ulpgc.chess.backend.infrastructure.SQLiteRoomRepository;
+import ulpgc.chess.backend.ports.input.RoomUseCase;
+import ulpgc.chess.backend.ports.output.RoomRepository;
 
 public class Main {
+
     public static void main(String[] args) {
-        RoomService service = new RoomService();
-        Gson gson = new Gson();
-        Javalin app = Javalin.create().start(7070);
 
-        app.post("/rooms", ctx -> {
-            Map<String, String> body = gson.fromJson(ctx.body(), Map.class);
-            Room room = service.createRoom(body.get("player"));
-            ctx.status(201).result(gson.toJson(Map.of("roomId", room.getId(), "status", "WAITING")));
-        });
+        RoomRepository repository =
+                new SQLiteRoomRepository("chess.db");
 
-        app.post("/rooms/{id}/join", ctx -> {
-            Map<String, String> body = gson.fromJson(ctx.body(), Map.class);
-            Room room = service.joinRoom(ctx.pathParam("id"), body.get("player"));
-            ctx.result(gson.toJson(Map.of("roomId", room.getId(), "status", "PLAYING")));
-        });
+        RoomUseCase service = new RoomService(repository);
 
-        app.post("/rooms/{id}/move", ctx -> {
-            Map<String, Double> body = gson.fromJson(ctx.body(), Map.class);
-            service.makeMove(
-                    ctx.pathParam("id"),
-                    body.get("fromX").intValue(), body.get("fromY").intValue(),
-                    body.get("toX").intValue(), body.get("toY").intValue()
-            );
-            ctx.result(gson.toJson(Map.of("status", "OK")));
-        });
+        Room room = service.createRoom("Antonio");
 
-        app.exception(CheckmateException.class, (e, ctx) ->
-                ctx.status(200).result(gson.toJson(Map.of("status", "CHECKMATE", "message", e.getMessage()))));
-        app.exception(IllegalArgumentException.class, (e, ctx) ->
-                ctx.status(400).result(gson.toJson(Map.of("error", e.getMessage()))));
+        System.out.println("Sala creada: " + room.getId());
+
+        service.joinRoom(room.getId(), "Pedro");
+
+        service.makeMove(
+                room.getId(),
+                room.getWhitePlayer().id(),
+                1, 4, 3, 4
+        );
+
+        Room recovered = service.getRoom(room.getId());
+
+        System.out.println("Blancas: " +
+                recovered.getWhitePlayer().name());
+
+        System.out.println("Negras: " +
+                recovered.getBlackPlayer().name());
+
+        System.out.println("Estado: " +
+                recovered.getStatus());
+
+        System.out.println("Movimientos: " +
+                recovered.getMoves());
+
+        System.out.println("FEN: " +
+                FenMapper.toFen(recovered.getBoard()));
     }
 }

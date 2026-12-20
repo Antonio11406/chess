@@ -2,8 +2,11 @@ package ulpgc.chess.backend.domain;
 
 import jdk.jshell.Snippet;
 
+import java.net.ProtocolFamily;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class Room {
     private final String id;
@@ -14,11 +17,24 @@ public class Room {
     private final LocalDateTime createdAt;
     private final List<Move> moves;
 
-    public Room(String id, Player whitePlayer, LocalDateTime createdAt, List<Move> moves) {
-        this.id = id;
-        this.whitePlayer = whitePlayer;
-        this.createdAt = createdAt;
-        this.moves = moves;
+    public Room(String id, Player whitePlayer) {
+        this(id, whitePlayer, null, new Board(),
+                GameStatus.WAITING, LocalDateTime.now(),
+                new ArrayList<>());
+    }
+
+    public Room(String id, Player whitePlayer,
+                Player blackPlayer, Board board,
+                GameStatus status, LocalDateTime createdAt,
+                List<Move> moves) {
+
+        this.id = Objects.requireNonNull(id);
+        this.whitePlayer = Objects.requireNonNull(whitePlayer);
+        this.blackPlayer = blackPlayer;
+        this.board = Objects.requireNonNull(board);
+        this.status = Objects.requireNonNull(status);
+        this.createdAt = Objects.requireNonNull(createdAt);
+        this.moves = new ArrayList<>(moves);
     }
 
     public void join(Player player){
@@ -91,5 +107,25 @@ public class Room {
 
     public Player getBlackPlayer() {
         return blackPlayer;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public Board getBoard() {
+        return board;
+    }
+
+    public GameStatus  getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public List<Move> getMoves() {
+        return moves;
     }
 }
