@@ -51,7 +51,7 @@ public class Main {
     private static void openChessWindow(
             ChessService service, RoomSession session) {
 
-        ChessWindow window = new ChessWindow();
+        ChessWindow window = new ChessWindow(session.color());
 
         window.setTitle(
                 "Cono Chess | Sala: " + session.roomId()

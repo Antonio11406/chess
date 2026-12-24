@@ -1,6 +1,7 @@
 package ulpgc.chess.frontend.swing;
 
 import ulpgc.chess.backend.domain.Board;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.backend.domain.Square;
 import ulpgc.chess.frontend.ports.ChessView;
 import ulpgc.chess.frontend.ports.SquareClickListener;
@@ -11,14 +12,20 @@ import java.util.List;
 
 public class ChessWindow extends JFrame implements ChessView {
 
-    private final BoardPanel boardPanel = new BoardPanel();
+    private final BoardPanel boardPanel;
 
     private final JLabel statusLabel =
             new JLabel("Turno de las Blancas", SwingConstants.CENTER);
 
     private final HistoryPanel historyPanel = new HistoryPanel();
 
-    public ChessWindow() {
+    public ChessWindow(String playerColor) {
+
+        boolean blackPerspective =
+                playerColor.equalsIgnoreCase("black");
+
+        boardPanel = new BoardPanel(blackPerspective);
+
         setTitle("Cono Chess");
         setSize(840, 680);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -38,6 +45,7 @@ public class ChessWindow extends JFrame implements ChessView {
 
         setLocationRelativeTo(null);
     }
+
 
     public void setSquareClickListener(
             SquareClickListener listener) {
@@ -84,6 +92,11 @@ public class ChessWindow extends JFrame implements ChessView {
     @Override
     public void showLive() {
         historyPanel.showLive();
+    }
+
+    @Override
+    public void setLastMove(Move move) {
+        boardPanel.setLastMove(move);
     }
 
     public void setHistoryListeners(

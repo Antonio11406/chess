@@ -60,10 +60,14 @@ public class ChessController implements SquareClickListener {
     }
 
     private void refreshRoom() {
-        if (finished) return;
+        if (finished || viewingHistory) return;
 
         try {
             RoomState room = service.getRoom(session.roomId());
+
+            ui.execute(() ->
+                    view.setLastMove(room.lastMove())
+            );
 
             updateBoard(room.fen(), room.status());
 
@@ -178,7 +182,9 @@ public class ChessController implements SquareClickListener {
                     to.x(),
                     to.y()
             );
+            Move lastMove = new Move(from, to);
 
+            ui.execute(() -> view.setLastMove(lastMove));
             updateBoard(
                     response.fen(),
                     response.status()
@@ -239,7 +245,13 @@ public class ChessController implements SquareClickListener {
         int index = historyController.getCurrentIndex();
         int total = historyController.getMoves().size();
 
+        Move lastMove = index == 0
+                ? null
+                : historyController.getMoves().get(index - 1);
+
         ui.execute(() -> {
+            view.setLastMove(lastMove);
+
             view.render(historicalBoard, null);
 
             view.updateHistoryPosition(index, total);
@@ -281,7 +293,10 @@ public class ChessController implements SquareClickListener {
                 viewingHistory = false;
                 selectedSquare = null;
 
-                ui.execute(view::showLive);
+                ui.execute(() -> {
+                    view.showLive();
+                    view.setLastMove(room.lastMove());
+                });
 
                 updateBoard(room.fen(), room.status());
 

@@ -1,5 +1,13 @@
 package ulpgc.chess.frontend.dto;
 
-public record RoomState(String roomId, String whitePlayer, String blackPlayer, String status,
-                        String fen, String turn, String createdAt) {
+import ulpgc.chess.backend.domain.Move;
+
+public record RoomState(String roomId,
+                        String whitePlayer,
+                        String blackPlayer,
+                        String status,
+                        String fen,
+                        String turn,
+                        String createdAt,
+                        Move lastMove) {
 }

@@ -1,6 +1,7 @@
 package ulpgc.chess.frontend.swing;
 
 import ulpgc.chess.backend.domain.Board;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.backend.domain.Square;
 import ulpgc.chess.frontend.ports.SquareClickListener;
 
@@ -8,51 +9,186 @@ import javax.swing.*;
 import java.awt.*;
 
 public class BoardPanel extends JPanel {
-    private static final Color LIGHT_SQUARE = new Color(240, 217, 181);
-    private static final Color DARK_SQUARE = new Color(181, 136, 99);
-    private static final Color SELECTED_SQUARE = new Color(186, 202, 68);
+
+    private static final Color LIGHT_SQUARE =
+            new Color(238, 238, 210);
+
+    private static final Color DARK_SQUARE =
+            new Color(118, 150, 86);
+
+    private static final Color SELECTED_SQUARE =
+            new Color(246, 246, 105);
+
+    private static final Color LAST_MOVE_LIGHT =
+            new Color(245, 246, 130);
+
+    private static final Color LAST_MOVE_DARK =
+            new Color(185, 202, 67);
 
     private final JButton[][] buttons = new JButton[8][8];
+
+    private final boolean blackPerspective;
+
     private SquareClickListener listener;
 
-    public BoardPanel(){
-        setLayout(new GridLayout(8,8));
-        Font pieceFont = new Font("Segoe UI Symbol", Font.PLAIN, 44);
+    private Move lastMove;
 
-        for (int row = 7; row >= 0; row--) {
+    public BoardPanel(boolean blackPerspective) {
+        this.blackPerspective = blackPerspective;
+
+        setLayout(new GridLayout(8, 8));
+
+        initializeBoard();
+    }
+
+    private void initializeBoard() {
+        for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
-                JButton btn = new JButton();
-                btn.setFont(pieceFont);
-                btn.setFocusPainted(false);
-                btn.setBorderPainted(false);
 
-                final Square sq = new Square(row, col);
-                btn.addActionListener(e -> {
-                    if (listener != null) listener.onSquareClicked(sq);
-                });
+                int x = blackPerspective ? row : 7 - row;
+                int y = blackPerspective ? 7 - col : col;
 
-                buttons[row][col] = btn;
-                add(btn);
+                Square square = new Square(x, y);
+
+                JButton button = createButton(square, row, col);
+
+                buttons[x][y] = button;
+
+                add(button);
             }
         }
     }
-    public void setSquareClickListener(SquareClickListener listener) {
-        this.listener = listener;
+
+    private JButton createButton(Square square,
+                                 int row, int col) {
+
+        JButton button = new JButton() {
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+
+                drawCoordinates(
+                        g, square, row, col,
+                        getWidth(), getHeight()
+                );
+            }
+        };
+
+        button.setFont(
+                new Font("Segoe UI Symbol", Font.PLAIN, 48)
+        );
+
+        button.setFocusPainted(false);
+        button.setBorderPainted(false);
+        button.setOpaque(true);
+        button.setMargin(new Insets(0, 0, 0, 0));
+
+        button.setCursor(
+                new Cursor(Cursor.HAND_CURSOR)
+        );
+
+        button.setBackground(getSquareColor(square));
+
+        button.addActionListener(e -> {
+            if (listener != null) {
+                listener.onSquareClicked(square);
+            }
+        });
+
+        return button;
+    }
+
+    private void drawCoordinates(Graphics g, Square square,
+                                 int row, int col,
+                                 int width, int height) {
+
+        Graphics2D g2 = (Graphics2D) g.create();
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, 13));
+
+        g2.setColor(isLightSquare(square)
+                ? DARK_SQUARE
+                : LIGHT_SQUARE);
+
+        if (col == 0) {
+            String number = String.valueOf(square.x() + 1);
+
+            g2.drawString(number, 4, 15);
+        }
+
+        if (row == 7) {
+            String letter = String.valueOf(
+                    (char) ('a' + square.y())
+            );
+
+            g2.drawString(letter, width - 13, height - 5);
+        }
+
+        g2.dispose();
+    }
+
+    private boolean isLightSquare(Square square) {
+        return (square.x() + square.y()) % 2 != 0;
+    }
+
+    private Color getSquareColor(Square square) {
+        return isLightSquare(square)
+                ? LIGHT_SQUARE
+                : DARK_SQUARE;
+    }
+
+    private boolean isLastMove(Square square) {
+        return lastMove != null &&
+                (square.equals(lastMove.from()) ||
+                        square.equals(lastMove.to()));
+    }
+
+    private Color getBackgroundColor(Square square,
+                                     Square selected) {
+
+        if (square.equals(selected)) {
+            return SELECTED_SQUARE;
+        }
+
+        if (isLastMove(square)) {
+            return isLightSquare(square)
+                    ? LAST_MOVE_LIGHT
+                    : LAST_MOVE_DARK;
+        }
+
+        return getSquareColor(square);
     }
 
     public void render(Board board, Square selected) {
-        for (int row = 7; row >= 0; row--) {
-            for (int col = 0; col < 8; col++) {
-                Square sq = new Square(row, col);
-                JButton btn = buttons[row][col];
 
-                if (sq.equals(selected)) {
-                    btn.setBackground(SELECTED_SQUARE);
-                } else {
-                    btn.setBackground((row + col) % 2 != 0 ? LIGHT_SQUARE : DARK_SQUARE);
-                }
-                btn.setText(PieceSymbol.toUnicode(board.getPieces().get(sq)));
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+
+                Square square = new Square(row, col);
+
+                JButton button = buttons[row][col];
+
+                button.setBackground(
+                        getBackgroundColor(square, selected)
+                );
+
+                button.setText(
+                        PieceSymbol.toUnicode(
+                                board.getPieces().get(square)
+                        )
+                );
             }
         }
+    }
+
+    public void setLastMove(Move lastMove) {
+        this.lastMove = lastMove;
+    }
+
+    public void setSquareClickListener(
+            SquareClickListener listener) {
+
+        this.listener = listener;
     }
 }

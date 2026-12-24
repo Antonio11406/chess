@@ -1,6 +1,7 @@
 package ulpgc.chess.frontend.ports;
 
 import ulpgc.chess.backend.domain.Board;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.backend.domain.Square;
 
 import java.util.List;
@@ -20,4 +21,6 @@ public interface ChessView {
     void updateHistoryPosition(int index, int total);
 
     void showLive();
+
+    void setLastMove(Move move);
 }

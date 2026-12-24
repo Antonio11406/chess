@@ -6,10 +6,12 @@ import com.google.gson.JsonParseException;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import ulpgc.chess.backend.domain.Color;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.backend.domain.Room;
 import ulpgc.chess.backend.ports.input.RoomUseCase;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class RoomController {
@@ -47,6 +49,10 @@ public class RoomController {
         response.put("fen", FenMapper.toFen(room.getBoard()));
         response.put("turn", room.getBoard().getCurrentTurn());
         response.put("createdAt", room.getCreatedAt().toString());
+        List<Move> moves = room.getMoves();
+        if (!moves.isEmpty()) {
+            response.put("lastMove", moves.getLast());
+        }
         sendResponse(ctx, 200, response);
     }
 
