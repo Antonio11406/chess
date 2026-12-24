@@ -1,10 +1,16 @@
 package ulpgc.chess.backend.infrastructure;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
-import org.jetbrains.annotations.NotNull;
+import ulpgc.chess.backend.domain.Color;
+import ulpgc.chess.backend.domain.Room;
 import ulpgc.chess.backend.ports.input.RoomUseCase;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class RoomController {
     private final RoomUseCase service;
@@ -20,25 +26,104 @@ public class RoomController {
         app.post("/rooms/{id}/move", this::makeMove);
         app.get("/rooms/{id}", this::getRoom);
         app.get("/rooms/{id}/history", this::getHistory);
+        registerExceptions(app);
     }
 
-    private void getHistory(Context context) {
+    private void getHistory(Context ctx) {
+        String id = ctx.pathParam("id");
+        sendResponse(ctx, 200, service.getRoom(id).getMoves());
+    }
+
+    private void getRoom(Context ctx) {
+        String id = ctx.pathParam("id");
+        Room room = service.getRoom(id);
+        Map<String, Object> response = new HashMap<>();
+        response.put("roomId", room.getId());
+        response.put("whitePlayer", room.getWhitePlayer().name());
+        if (room.getBlackPlayer() != null) {
+            response.put("blackPlayer", room.getBlackPlayer().name());
+        }
+        response.put("status", room.getStatus());
+        response.put("fen", FenMapper.toFen(room.getBoard()));
+        response.put("turn", room.getBoard().getCurrentTurn());
+        response.put("createdAt", room.getCreatedAt().toString());
+        sendResponse(ctx, 200, response);
+    }
+
+    private void sendResponse(Context ctx, int num, Object response) {
+        ctx.status(num).contentType("application/json").result(gson.toJson(response));
+    }
+
+    private void makeMove(Context ctx) {
+        String id = ctx.pathParam("id");
+        JsonObject body = getBody(ctx);
+        String playerId = body.get("playerId").getAsString();
+        int fromX = body.get("fromX").getAsInt();
+        int fromY = body.get("fromY").getAsInt();
+        int toX = body.get("toX").getAsInt();
+        int toY = body.get("toY").getAsInt();
+        Room room =service.makeMove(id, playerId, fromX, fromY, toX, toY);
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", room.getStatus());
+        response.put("fen", FenMapper.toFen(room.getBoard()));
+        response.put("turn", room.getBoard().getCurrentTurn());
+
+        sendResponse(ctx, 200, response);
+    }
+
+    private void joinRoom(Context ctx) {
+        String id = ctx.pathParam("id");
+        JsonObject body = getBody(ctx);
+        String playerName = body.get("playerName").getAsString();
+        Room room = service.joinRoom(id, playerName);
+        Map<String, Object> response = new HashMap<>();
+        response.put("roomId", room.getId());
+        response.put("playerId", room.getBlackPlayer().id());
+        response.put("color", Color.black);
+        response.put("status", room.getStatus());
+        sendResponse(ctx, 200, response);
 
     }
 
-    private void getRoom(Context context) {
-
+    private JsonObject getBody(Context ctx) {
+        try {
+            JsonObject body = gson.fromJson(
+                    ctx.body(), JsonObject.class
+            );
+            if (body == null) {
+                throw new IllegalArgumentException(
+                        "El cuerpo de la petición está vacío"
+                );
+            }
+            return body;
+        } catch (JsonParseException e) {
+            throw new IllegalArgumentException("JSON inválido");
+        }
     }
 
-    private void makeMove(Context context) {
-
+    private void createRoom(Context ctx) {
+        JsonObject body = getBody(ctx);
+        String playerName = body.get("playerName").getAsString();
+        Room room = service.createRoom(playerName);
+        Map<String, Object> response = new HashMap<>();
+        response.put("roomId", room.getId());
+        response.put("playerId", room.getWhitePlayer().id());
+        response.put("color", Color.white);
+        response.put("status", room.getStatus());
+        sendResponse(ctx, 201, response);
     }
 
-    private void joinRoom(Context context) {
+    private void registerExceptions(Javalin app) {
 
-    }
-
-    private void createRoom(Context context) {
-
+        app.exception(IllegalArgumentException.class, (e, ctx) -> {
+            sendResponse(ctx, 400, Map.of(
+                    "error", e.getMessage()
+            ));
+        });
+        app.exception(IllegalStateException.class, (e, ctx) -> {
+            sendResponse(ctx, 409, Map.of(
+                    "error", e.getMessage()
+            ));
+        });
     }
 }

@@ -1,8 +1,8 @@
 package ulpgc.chess.backend;
 
+import io.javalin.Javalin;
 import ulpgc.chess.backend.application.RoomService;
-import ulpgc.chess.backend.domain.Room;
-import ulpgc.chess.backend.infrastructure.FenMapper;
+import ulpgc.chess.backend.infrastructure.RoomController;
 import ulpgc.chess.backend.infrastructure.SQLiteRoomRepository;
 import ulpgc.chess.backend.ports.input.RoomUseCase;
 import ulpgc.chess.backend.ports.output.RoomRepository;
@@ -14,35 +14,16 @@ public class Main {
         RoomRepository repository =
                 new SQLiteRoomRepository("chess.db");
 
-        RoomUseCase service = new RoomService(repository);
+        RoomUseCase service =
+                new RoomService(repository);
 
-        Room room = service.createRoom("Antonio");
+        RoomController controller =
+                new RoomController(service);
 
-        System.out.println("Sala creada: " + room.getId());
+        Javalin app = Javalin.create();
 
-        service.joinRoom(room.getId(), "Pedro");
+        controller.registerRoutes(app);
 
-        service.makeMove(
-                room.getId(),
-                room.getWhitePlayer().id(),
-                1, 4, 3, 4
-        );
-
-        Room recovered = service.getRoom(room.getId());
-
-        System.out.println("Blancas: " +
-                recovered.getWhitePlayer().name());
-
-        System.out.println("Negras: " +
-                recovered.getBlackPlayer().name());
-
-        System.out.println("Estado: " +
-                recovered.getStatus());
-
-        System.out.println("Movimientos: " +
-                recovered.getMoves());
-
-        System.out.println("FEN: " +
-                FenMapper.toFen(recovered.getBoard()));
+        app.start(7070);
     }
 }
