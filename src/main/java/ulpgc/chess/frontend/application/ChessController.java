@@ -1,6 +1,7 @@
 package ulpgc.chess.frontend.application;
 
 import ulpgc.chess.backend.domain.Board;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.backend.domain.Square;
 import ulpgc.chess.backend.infrastructure.FenMapper;
 import ulpgc.chess.frontend.dto.MoveResponse;
@@ -10,6 +11,8 @@ import ulpgc.chess.frontend.ports.ChessService;
 import ulpgc.chess.frontend.ports.ChessView;
 import ulpgc.chess.frontend.ports.SquareClickListener;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -21,6 +24,10 @@ public class ChessController implements SquareClickListener {
     private final ChessService service;
     private final RoomSession session;
     private final Executor ui;
+    private final HistoryController historyController =
+            new HistoryController();
+
+    private boolean viewingHistory;
 
     private final ScheduledExecutorService worker =
             Executors.newSingleThreadScheduledExecutor();
@@ -185,5 +192,104 @@ public class ChessController implements SquareClickListener {
 
     public void stop() {
         worker.shutdownNow();
+    }
+
+    public void showHistory() {
+        worker.execute(() -> {
+            if (viewingHistory) return;
+
+            try {
+                List<Move> moves =
+                        service.getHistory(session.roomId());
+
+                historyController.loadHistory(moves);
+
+                List<String> formattedMoves = new ArrayList<>();
+
+                for (int i = 0; i < moves.size(); i++) {
+
+                    String movement = historyController.formatMove(
+                            moves.get(i)
+                    );
+
+                    formattedMoves.add((i + 1) + ". " + movement);
+                }
+
+                viewingHistory = true;
+                selectedSquare = null;
+
+                ui.execute(() ->
+                        view.showHistory(formattedMoves)
+                );
+
+                renderHistory();
+
+            } catch (Exception e) {
+                ui.execute(() ->
+                        view.showError(e.getMessage())
+                );
+            }
+        });
+    }
+
+    private void renderHistory() {
+        Board historicalBoard =
+                historyController.getCurrentBoard();
+
+        int index = historyController.getCurrentIndex();
+        int total = historyController.getMoves().size();
+
+        ui.execute(() -> {
+            view.render(historicalBoard, null);
+
+            view.updateHistoryPosition(index, total);
+
+            view.showStatus(
+                    "Reproduciendo historial: "
+                            + index + " / " + total
+            );
+        });
+    }
+
+    public void previousMove() {
+        worker.execute(() -> {
+            if (!viewingHistory) return;
+
+            historyController.previous();
+
+            renderHistory();
+        });
+    }
+
+    public void nextMove() {
+        worker.execute(() -> {
+            if (!viewingHistory) return;
+
+            historyController.next();
+
+            renderHistory();
+        });
+    }
+
+    public void returnToLive() {
+        worker.execute(() -> {
+            if (!viewingHistory) return;
+
+            try {
+                RoomState room = service.getRoom(session.roomId());
+
+                viewingHistory = false;
+                selectedSquare = null;
+
+                ui.execute(view::showLive);
+
+                updateBoard(room.fen(), room.status());
+
+            } catch (Exception e) {
+                ui.execute(() ->
+                        view.showError(e.getMessage())
+                );
+            }
+        });
     }
 }

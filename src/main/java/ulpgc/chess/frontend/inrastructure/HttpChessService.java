@@ -2,6 +2,8 @@ package ulpgc.chess.frontend.infrastructure;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.google.gson.reflect.TypeToken;
+import ulpgc.chess.backend.domain.Move;
 import ulpgc.chess.frontend.dto.*;
 import ulpgc.chess.frontend.ports.ChessService;
 
@@ -11,6 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 public class HttpChessService implements ChessService {
@@ -118,5 +121,19 @@ public class HttpChessService implements ChessService {
 
         String response = post("/rooms/" + roomId + "/move", body);
         return gson.fromJson(response, MoveResponse.class);
+    }
+
+    @Override
+    public List<Move> getHistory(String roomId)
+            throws IOException, InterruptedException {
+
+        String response = get(
+                "/rooms/" + roomId + "/history"
+        );
+
+        return gson.fromJson(
+                response,
+                new TypeToken<List<Move>>() {}.getType()
+        );
     }
 }

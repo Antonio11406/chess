@@ -7,26 +7,40 @@ import ulpgc.chess.frontend.ports.SquareClickListener;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.List;
 
 public class ChessWindow extends JFrame implements ChessView {
+
     private final BoardPanel boardPanel = new BoardPanel();
-    private final JLabel statusLabel = new JLabel("Turno de las Blancas", SwingConstants.CENTER);
+
+    private final JLabel statusLabel =
+            new JLabel("Turno de las Blancas", SwingConstants.CENTER);
+
+    private final HistoryPanel historyPanel = new HistoryPanel();
 
     public ChessWindow() {
         setTitle("Cono Chess");
-        setSize(640, 680);
+        setSize(840, 680);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        statusLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        statusLabel.setFont(
+                new Font("SansSerif", Font.BOLD, 16)
+        );
+
+        statusLabel.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        );
 
         add(statusLabel, BorderLayout.NORTH);
         add(boardPanel, BorderLayout.CENTER);
+        add(historyPanel, BorderLayout.EAST);
+
         setLocationRelativeTo(null);
     }
 
-    public void setSquareClickListener(SquareClickListener listener) {
+    public void setSquareClickListener(
+            SquareClickListener listener) {
         boardPanel.setSquareClickListener(listener);
     }
 
@@ -48,6 +62,39 @@ public class ChessWindow extends JFrame implements ChessView {
     @Override
     public void showGameOver(String message) {
         statusLabel.setText(message);
-        JOptionPane.showMessageDialog(this, message, "Fin de la partida", JOptionPane.INFORMATION_MESSAGE);
+
+        JOptionPane.showMessageDialog(
+                this,
+                message,
+                "Fin de la partida",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    @Override
+    public void showHistory(List<String> moves) {
+        historyPanel.setMoves(moves);
+    }
+
+    @Override
+    public void updateHistoryPosition(int index, int total) {
+        historyPanel.updatePosition(index, total);
+    }
+
+    @Override
+    public void showLive() {
+        historyPanel.showLive();
+    }
+
+    public void setHistoryListeners(
+            Runnable history,
+            Runnable previous,
+            Runnable next,
+            Runnable live) {
+
+        historyPanel.setHistoryListener(history);
+        historyPanel.setPreviousListener(previous);
+        historyPanel.setNextListener(next);
+        historyPanel.setLiveListener(live);
     }
 }

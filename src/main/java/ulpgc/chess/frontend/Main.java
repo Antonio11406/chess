@@ -1,10 +1,12 @@
 package ulpgc.chess.frontend;
 
 import ulpgc.chess.frontend.application.ChessController;
+import ulpgc.chess.frontend.application.RoomController;
 import ulpgc.chess.frontend.dto.RoomSession;
 import ulpgc.chess.frontend.infrastructure.HttpChessService;
 import ulpgc.chess.frontend.ports.ChessService;
 import ulpgc.chess.frontend.swing.ChessWindow;
+import ulpgc.chess.frontend.swing.RoomWindow;
 
 import javax.swing.*;
 import java.awt.event.WindowAdapter;
@@ -17,78 +19,33 @@ public class Main {
         ChessService service =
                 new HttpChessService("http://localhost:7070");
 
-        SwingUtilities.invokeLater(() -> startGame(service));
+        SwingUtilities.invokeLater(() ->
+                openRoomWindow(service)
+        );
     }
 
-    private static void startGame(ChessService service) {
+    private static void openRoomWindow(ChessService service) {
 
-        String playerName = JOptionPane.showInputDialog(
-                "Introduce tu nombre"
+        RoomWindow window = new RoomWindow(
+                session -> openChessWindow(service, session)
         );
 
-        if (playerName == null || playerName.isBlank()) return;
-
-        String[] options = {"Crear sala", "Unirse a sala"};
-
-        int option = JOptionPane.showOptionDialog(
-                null,
-                "¿Qué deseas hacer?",
-                "cheCono",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.QUESTION_MESSAGE,
-                null,
-                options,
-                options[0]
+        RoomController controller = new RoomController(
+                window,
+                service,
+                SwingUtilities::invokeLater
         );
 
-        if (option == -1) return;
+        window.setController(controller);
 
-        String roomId = option == 1
-                ? JOptionPane.showInputDialog(
-                "Introduce el código de la sala"
-        )
-                : null;
-
-        if (option == 1 &&
-                (roomId == null || roomId.isBlank())) return;
-
-        new SwingWorker<RoomSession, Void>() {
-
+        window.addWindowListener(new WindowAdapter() {
             @Override
-            protected RoomSession doInBackground()
-                    throws Exception {
-
-                if (option == 0) {
-                    return service.createRoom(playerName.trim());
-                }
-
-                return service.joinRoom(
-                        roomId.trim().toUpperCase(),
-                        playerName.trim()
-                );
+            public void windowClosed(WindowEvent e) {
+                controller.stop();
             }
+        });
 
-            @Override
-            protected void done() {
-                try {
-                    RoomSession session = get();
-                    openChessWindow(service, session);
-
-                } catch (Exception e) {
-                    Throwable cause = e.getCause() != null
-                            ? e.getCause()
-                            : e;
-
-                    JOptionPane.showMessageDialog(
-                            null,
-                            cause.getMessage(),
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-                }
-            }
-
-        }.execute();
+        window.setVisible(true);
     }
 
     private static void openChessWindow(
@@ -97,7 +54,7 @@ public class Main {
         ChessWindow window = new ChessWindow();
 
         window.setTitle(
-                "cheCono | Sala: " + session.roomId()
+                "Cono Chess | Sala: " + session.roomId()
                         + " | Color: " + session.color()
         );
 
@@ -109,6 +66,12 @@ public class Main {
         );
 
         window.setSquareClickListener(controller);
+        window.setHistoryListeners(
+                controller::showHistory,
+                controller::previousMove,
+                controller::nextMove,
+                controller::returnToLive
+        );
 
         window.addWindowListener(new WindowAdapter() {
             @Override
