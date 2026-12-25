@@ -7,6 +7,7 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import ulpgc.chess.backend.domain.Color;
 import ulpgc.chess.backend.domain.Move;
+import ulpgc.chess.backend.domain.PieceType;
 import ulpgc.chess.backend.domain.Room;
 import ulpgc.chess.backend.ports.input.RoomUseCase;
 
@@ -68,7 +69,14 @@ public class RoomController {
         int fromY = body.get("fromY").getAsInt();
         int toX = body.get("toX").getAsInt();
         int toY = body.get("toY").getAsInt();
-        Room room =service.makeMove(id, playerId, fromX, fromY, toX, toY);
+        PieceType promotion = null;
+        if (body.has("promotion") &&
+                !body.get("promotion").isJsonNull()) {
+            promotion = PieceType.valueOf(
+                    body.get("promotion").getAsString().toUpperCase()
+            );
+        }
+        Room room =service.makeMove(id, playerId, fromX, fromY, toX, toY, promotion);
         Map<String, Object> response = new HashMap<>();
         response.put("status", room.getStatus());
         response.put("fen", FenMapper.toFen(room.getBoard()));

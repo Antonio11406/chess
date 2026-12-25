@@ -2,6 +2,7 @@ package ulpgc.chess.frontend.swing;
 
 import ulpgc.chess.backend.domain.Board;
 import ulpgc.chess.backend.domain.Move;
+import ulpgc.chess.backend.domain.PieceType;
 import ulpgc.chess.backend.domain.Square;
 import ulpgc.chess.frontend.ports.ChessView;
 import ulpgc.chess.frontend.ports.SquareClickListener;
@@ -97,6 +98,30 @@ public class ChessWindow extends JFrame implements ChessView {
     @Override
     public void setLastMove(Move move) {
         boardPanel.setLastMove(move);
+    }
+
+    @Override
+    public PieceType choosePromotion() {
+        String[] options = {
+                "Dama", "Torre", "Alfil", "Caballo"
+        };
+        int option = JOptionPane.showOptionDialog(
+                this,
+                "Elige la pieza para coronar",
+                "Coronación del peón",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                options,
+                options[0]
+        );
+        return switch (option) {
+            case 0 -> PieceType.QUEEN;
+            case 1 -> PieceType.ROOK;
+            case 2 -> PieceType.BISHOP;
+            case 3 -> PieceType.KNIGHT;
+            default -> null;
+        };
     }
 
     public void setHistoryListeners(

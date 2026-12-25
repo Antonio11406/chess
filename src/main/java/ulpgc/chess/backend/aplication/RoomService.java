@@ -36,18 +36,14 @@ public class RoomService implements RoomUseCase {
     }
 
     @Override
-    public Room makeMove(String roomId, String playerId,
-                         int fromX, int fromY,
-                         int toX, int toY) {
-
+    public Room makeMove(String roomId, String playerId,                       int fromX, int fromY,
+                         int toX, int toY, PieceType promotion) {
         Room room = getRoom(roomId);
         Player player = getPlayer(room, playerId);
-
         Move move = new Move(
                 new Square(fromX, fromY),
-                new Square(toX, toY)
+                new Square(toX, toY), promotion
         );
-
         room.makeMove(player, move);
         repository.save(room);
 

@@ -1,8 +1,6 @@
 package ulpgc.chess.frontend.application;
 
-import ulpgc.chess.backend.domain.Board;
-import ulpgc.chess.backend.domain.Move;
-import ulpgc.chess.backend.domain.Square;
+import ulpgc.chess.backend.domain.*;
 import ulpgc.chess.backend.infrastructure.FenMapper;
 import ulpgc.chess.frontend.dto.MoveResponse;
 import ulpgc.chess.frontend.dto.RoomSession;
@@ -13,10 +11,7 @@ import ulpgc.chess.frontend.ports.SquareClickListener;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 public class ChessController implements SquareClickListener {
 
@@ -172,27 +167,39 @@ public class ChessController implements SquareClickListener {
 
     private void makeMove(Square from, Square to) {
         selectedSquare = null;
-
         try {
+            PieceType promotion = null;
+            if (isPromotion(from, to)) {
+                promotion = requestPromotion();
+                if (promotion == null) {
+                    renderBoard();
+                    return;
+                }
+            }
             MoveResponse response = service.sendMove(
                     session.roomId(),
                     session.playerId(),
                     from.x(),
                     from.y(),
                     to.x(),
-                    to.y()
+                    to.y(),
+                    promotion
             );
-            Move lastMove = new Move(from, to);
-
+            Move lastMove = new Move(from, to, promotion);
             ui.execute(() -> view.setLastMove(lastMove));
             updateBoard(
                     response.fen(),
                     response.status()
             );
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
 
         } catch (Exception e) {
             renderBoard();
-            ui.execute(() -> view.showError(e.getMessage()));
+
+            ui.execute(() ->
+                    view.showError(e.getMessage())
+            );
         }
     }
 
@@ -306,5 +313,22 @@ public class ChessController implements SquareClickListener {
                 );
             }
         });
+    }
+
+    private boolean isPromotion(Square from, Square to) {
+        Piece piece = board.getPieces().get(from);
+        if (piece == null || piece.type() != PieceType.PAWN) {
+            return false;
+        }
+        int promotionRow = piece.color() == Color.white ? 7 : 0;
+        return to.x() == promotionRow
+                && board.getLegalMoves(from).contains(to);
+    }
+
+    private PieceType requestPromotion() throws Exception {
+        FutureTask<PieceType> task =
+                new FutureTask<>(view::choosePromotion);
+        ui.execute(task);
+        return task.get();
     }
 }

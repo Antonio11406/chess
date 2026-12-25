@@ -82,9 +82,24 @@ public class HistoryController {
     }
 
     public String formatMove(Move move) {
-        return formatSquare(move.from())
+
+        String movement = formatSquare(move.from())
                 + " → "
                 + formatSquare(move.to());
+
+        if (move.promotion() != null) {
+            movement += " = " + switch (move.promotion()) {
+                case QUEEN -> "Dama";
+                case ROOK -> "Torre";
+                case BISHOP -> "Alfil";
+                case KNIGHT -> "Caballo";
+                default -> throw new IllegalArgumentException(
+                        "Promoción inválida"
+                );
+            };
+        }
+
+        return movement;
     }
 
     private String formatSquare(Square square) {

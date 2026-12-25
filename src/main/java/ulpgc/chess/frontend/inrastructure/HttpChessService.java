@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import ulpgc.chess.backend.domain.Move;
+import ulpgc.chess.backend.domain.PieceType;
 import ulpgc.chess.frontend.dto.*;
 import ulpgc.chess.frontend.ports.ChessService;
 
@@ -13,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,18 +65,15 @@ public class HttpChessService implements ChessService {
 
         if (response.statusCode() >= 400) {
             String message = "Error HTTP " + response.statusCode();
-
             try {
                 JsonObject error = gson.fromJson(
                         response.body(), JsonObject.class
                 );
-
                 if (error != null && error.has("error")) {
                     message = error.get("error").getAsString();
                 }
             } catch (com.google.gson.JsonParseException e) {
             }
-
             throw new IOException(message);
         }
 
@@ -110,16 +109,23 @@ public class HttpChessService implements ChessService {
     }
 
     @Override
-    public MoveResponse sendMove(String roomId, String playerId, int fromX, int fromY, int toX, int toY) throws Exception {
-        Map<String, Object> body = Map.of(
-                "playerId", playerId,
-                "fromX", fromX,
-                "fromY", fromY,
-                "toX", toX,
-                "toY", toY
+    public MoveResponse sendMove(String roomId, String playerId, int fromX, int fromY, int toX, int toY, PieceType promotion) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+
+        body.put("playerId", playerId);
+        body.put("fromX", fromX);
+        body.put("fromY", fromY);
+        body.put("toX", toX);
+        body.put("toY", toY);
+
+        if (promotion != null) {
+            body.put("promotion", promotion.name());
+        }
+
+        String response = post(
+                "/rooms/" + roomId + "/move", body
         );
 
-        String response = post("/rooms/" + roomId + "/move", body);
         return gson.fromJson(response, MoveResponse.class);
     }
 
