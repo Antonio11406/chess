@@ -3,7 +3,10 @@ package ulpgc.chess.backend.domain;
 import ulpgc.chess.backend.logic.BoardInitializer;
 import ulpgc.chess.backend.logic.MoveValidator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+
 import static java.lang.Math.abs;
 
 public class Board implements BoardInitializer {
@@ -143,4 +146,37 @@ public class Board implements BoardInitializer {
     public Square getEnPassantTarget() { return enPassantTarget; }
     public int getHalfmoveClock() { return halfmoveClock; }
     public int getFullmoveNumber() { return fullmoveNumber; }
+
+    public Set<Square> getLegalMoves(Square from) {
+        Set<Square> legalMoves = new HashSet<>();
+        Piece piece = pieces.get(from);
+        if (piece == null || piece.color() != currentTurn) {
+            return legalMoves;
+        }
+        for (int x = 0; x < 8; x++) {
+            for (int y = 0; y < 8; y++) {
+                Square to = new Square(x, y);
+                Move move = new Move(from, to);
+                if (simulate(move, piece) != null) {
+                    legalMoves.add(to);
+                }
+            }
+        }
+        return legalMoves;
+    }
+
+    public Square getCheckedKing() {
+        if (!isKingInCheck(currentTurn)) {
+            return null;
+        }
+        for (Map.Entry<Square, Piece> entry : pieces.entrySet()) {
+            Piece piece = entry.getValue();
+            if (piece.type() == PieceType.KING &&
+                    piece.color() == currentTurn) {
+
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
 }
